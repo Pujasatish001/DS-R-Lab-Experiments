@@ -1,0 +1,37 @@
+source("C:/Exp 9 -12/Experiment 1/Exp 1.R")
+Stage 1 - Problem definition: Does attendance affect student marks?
+Stage 2 - Data collection: data frame with 10 students created
+
+'data.frame':	10 obs. of  5 variables:
+ $ Roll_No   : int  101 102 103 104 105 106 107 108 109 110
+ $ Name      : chr  "Asha" "Bala" "Charan" "Divya" ...
+ $ Department: chr  "CSE" "IT" "CSE" "ECE" ...
+ $ Attendance: num  92 78 85 60 95 70 55 88 65 98
+ $ Marks     : num  81 55 68 32 90 47 28 74 39 93
+
+Stage 3 - Data cleaning: added Result and Attendance_Level columns
+   Roll_No   Name Department Attendance Marks Result Attendance_Level
+1      101   Asha        CSE         92    81   Pass             High
+2      102   Bala         IT         78    55   Pass             High
+3      103 Charan        CSE         85    68   Pass             High
+4      104  Divya        ECE         60    32   Fail              Low
+5      105  Eswar         IT         95    90   Pass             High
+6      106  Farah        CSE         70    47   Pass              Low
+7      107  Gopal        ECE         55    28   Fail              Low
+8      108   Hema         IT         88    74   Pass             High
+9      109  Imran        ECE         65    39   Fail              Low
+10     110 Janani        CSE         98    93   Pass             High
+
+Stage 4 - Exploration: summary tables
+
+Fail Pass 
+   3    7 
+  Department Marks
+1        CSE 72.25
+2        ECE 33.00
+3         IT 73.00
+    High      Low 
+76.83333 36.50000 
+Correlation (Attendance, Marks): 0.993 
+
+Stage 5 - Interpretation: students with High attendance score higher on average
