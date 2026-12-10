@@ -1,0 +1,197 @@
+ source("C:/Exp 9 -12/Experiment 14/Exp 14.R", echo = TRUE)
+
+> # ============================================================================
+> # ADM12 Foundation of Data Science using R
+> # Experiment 14 - Hado .... [TRUNCATED] 
+
+> cat("EXPERIMENT 14 - Hadoop Streaming Scripts in R for an Inverted Index\n")
+EXPERIMENT 14 - Hadoop Streaming Scripts in R for an Inverted Index
+
+> cat("===================================================================\n\n")
+===================================================================
+
+
+> job_dir <- file.path("output", "exp14_job")
+
+> unlink(job_dir, recursive = TRUE); dir.create(job_dir, recursive = TRUE)
+
+> job_dir <- normalizePath(job_dir, winslash = "/")
+
+> rscript <- file.path(R.home("bin"), "Rscript")   # system2() quotes the command itself
+
+> # ---- Step 1: write the input file and cut it into input splits ----
+> books <- austen_books()
+
+> codes <- c("Sense & Sensibility" = "SAS", "Pride & Prejudice" = "PAP", "Mansfield Park" = "MAP",
++            "Emma" = "EMM", "Northanger Abbey" = " ..." ... [TRUNCATED] 
+
+> books$code <- codes[as.character(books$book)]
+
+> books$line <- ave(seq_along(books$text), books$book, FUN = seq_along)
+
+> books <- books[nzchar(trimws(books$text)), ]
+
+> input_file <- file.path(job_dir, "austen_input.txt")
+
+> writeLines(paste(books$code, books$line, books$text, sep = "\t"), input_file, useBytes = TRUE)
+
+> writeLines(stopwords("english"), file.path(job_dir, "stopwords.txt"))
+
+> cat("[1] Input file:", nrow(books), "non-empty lines,",
++     round(file.size(input_file) / 1024^2, 2), "MB\n")
+[1] Input file: 62279 non-empty lines, 4.43 MB
+
+> print(table(books$code))
+
+  EMM   MAP   NOA   PAP   PER   SAS 
+13683 13410  6659 10721  7210 10596 
+
+> block_size <- 1024 * 1024                        # 1 MB "HDFS blocks" (scaled down from 128 MB)
+
+> all_lines <- readLines(input_file, encoding = "UTF-8")
+
+> bytes <- cumsum(nchar(all_lines, type = "bytes") + 1)
+
+> split_no <- (bytes - 1) %/% block_size + 1        # a line goes to the block where it ends
+
+> split_files <- character(0)
+
+> for (s in sort(unique(split_no))) {
++   f <- file.path(job_dir, sprintf("split_%02d.txt", s))
++   writeLines(all_lines[split_no == s], f, useBytes = .... [TRUNCATED] 
+
+> cat("Input splits:\n")
+Input splits:
+
+> print(data.frame(split = basename(split_files),
++                  lines = as.vector(table(split_no)),
++                  first_line = sapply(split( .... [TRUNCATED] 
+         split lines                         first_line
+1 split_01.txt 14495    SAS | 1 | SENSE AND SENSIBILITY
+2 split_02.txt 14219 PAP | 4801 | of her sister's ready
+3 split_03.txt 14105 MAP | 8581 | account, it ought not
+4 split_04.txt 14170 EMM | 9637 | disengaged day!--A wo
+5 split_05.txt  5290 PER | 2214 | "But I hate to hear y
+
+> # ---- Step 2: mapper.R (reads stdin, writes word<TAB>book:line) ----
+> mapper_code <- '#!/usr/bin/env Rscript
++ # mapper.R - Hadoop Streaming mappe .... [TRUNCATED] 
+
+> # ---- Step 3: reducer.R (reads sorted pairs, builds posting lists) ----
+> reducer_code <- '#!/usr/bin/env Rscript
++ # reducer.R - Hadoop Streaming  .... [TRUNCATED] 
+
+> writeLines(mapper_code, file.path(job_dir, "mapper.R"))
+
+> writeLines(reducer_code, file.path(job_dir, "reducer.R"))
+
+> cat("\n[2] mapper.R and [3] reducer.R written to output/exp14_job\n")
+
+[2] mapper.R and [3] reducer.R written to output/exp14_job
+
+> # ---- Step 4: drive the job - map each split, sort, reduce ----
+> t0 <- Sys.time()
+
+> map_out <- character(0)
+
+> for (f in split_files) {
++   out <- sub("split_", "map_out_", f)
++   system2(rscript, c(shQuote(file.path(job_dir, "mapper.R")),
++                   .... [TRUNCATED] 
+
+> pairs <- unlist(lapply(map_out, readLines, encoding = "UTF-8"))
+
+> cat("\n[4] Map phase:", length(map_out), "mappers emitted", length(pairs), "pairs\n")
+
+[4] Map phase: 5 mappers emitted 320751 pairs
+
+> cat("Sample mapper output:\n"); print(head(pairs, 5))
+Sample mapper output:
+[1] "sense\tSAS:1"       "sensibility\tSAS:1" "jane\tSAS:3"        "austen\tSAS:3"     
+[5] "chapter\tSAS:10"   
+
+> keys <- sub("\t.*$", "", pairs)
+
+> sorted <- pairs[order(keys, method = "radix")]  # byte-order sort, like Hadoop's shuffle
+
+> sorted_file <- file.path(job_dir, "sorted_pairs.txt"); writeLines(sorted, sorted_file, useBytes = TRUE)
+
+> index_file <- file.path(job_dir, "inverted_index.txt")
+
+> system2(rscript, shQuote(file.path(job_dir, "reducer.R")), stdin = sorted_file, stdout = index_file)
+
+> cat("Shuffle-sort done; reduce phase wrote", length(readLines(index_file)), "index entries in",
++     round(as.numeric(difftime(Sys.time(), t0, unit .... [TRUNCATED] 
+Shuffle-sort done; reduce phase wrote 13548 index entries in 11 seconds
+
+> # ---- Step 5: use the index - queries and TF-IDF ranking ----
+> idx <- read.delim(index_file, header = FALSE, quote = "", stringsAsFactors = FALSE, .... [TRUNCATED] 
+
+> cat("\n[5] Index entries:", nrow(idx), "| most frequent words:\n")
+
+[5] Index entries: 13548 | most frequent words:
+
+> print(head(idx[order(-idx$total), c("word", "df", "total", "tf")], 8), row.names = FALSE)
+ word df total                                              tf
+  mrs  6  2448 EMM=701,MAP=408,NOA=175,PAP=343,PER=291,SAS=530
+ will  6  2239 EMM=573,MAP=501,NOA=220,PAP=415,PER=167,SAS=363
+ must  6  2085 EMM=571,MAP=505,NOA=190,PAP=308,PER=228,SAS=283
+ said  6  2043 EMM=484,MAP=408,NOA=180,PAP=401,PER=173,SAS=397
+ much  6  1937 EMM=486,MAP=458,NOA=170,PAP=328,PER=205,SAS=290
+  one  6  1896 EMM=458,MAP=389,NOA=207,PAP=273,PER=238,SAS=331
+ miss  6  1860 EMM=602,MAP=434,NOA=206,PAP=283,PER=125,SAS=210
+ well  6  1525 EMM=403,MAP=324,NOA=171,PAP=224,PER=163,SAS=240
+
+> lookup <- function(w) strsplit(idx$postings[idx$word == w], " ")[[1]]
+
+> cat("\nQuery 'pride':\n"); print(idx[idx$word == "pride", c("word", "df", "total", "tf")], row.names = FALSE)
+
+Query 'pride':
+  word df total                                       tf
+ pride  6   116 EMM=18,MAP=11,NOA=14,PAP=48,PER=17,SAS=8
+
+> both <- intersect(lookup("elizabeth"), lookup("darcy"))
+
+> cat("AND query 'elizabeth darcy': lines containing both words =", length(both), "\n")
+AND query 'elizabeth darcy': lines containing both words = 24 
+
+> show <- head(both, 3)
+
+> for (p in show) {
++   b <- sub(":.*", "", p); l <- as.integer(sub(".*:", "", p))
++   cat(" ", p, "->", substr(books$text[books$code == b & books$lin .... [TRUNCATED] 
+  PAP:343 -> Mr. Bingley followed his advice. Mr. Darcy walked off; and Elizabeth 
+  PAP:850 -> "Mr. Darcy is all politeness," said Elizabeth, smiling. 
+  PAP:1489 -> Mr. Darcy with a very expressive smile. Elizabeth, for the sake of 
+
+> tfidf_rank <- function(query) {
++   terms <- strsplit(tolower(query), " ")[[1]]
++   score <- setNames(numeric(length(codes)), codes)
++   for (t in t .... [TRUNCATED] 
+
+> q <- "navy captain"
+
+> cat(sprintf("\nTF-IDF ranking of books for the query '%s':\n", q)); print(round(tfidf_rank(q), 2))
+
+TF-IDF ranking of books for the query 'navy captain':
+  PER   NOA   MAP   PAP   SAS   EMM 
+64.25  5.11  4.89  0.73  0.69  0.55 
+
+> barplot(tfidf_rank(q), col = "steelblue", ylab = "TF-IDF score",
++         main = sprintf("Books ranked for the query '%s'", q))
+
+> cat("\nCommand to run the same job on a Hadoop cluster:\n")
+
+Command to run the same job on a Hadoop cluster:
+
+> cat("hdfs dfs -put austen_input.txt /user/student/austen/\n")
+hdfs dfs -put austen_input.txt /user/student/austen/
+
+> cat("hadoop jar $HADOOP_HOME/share/hadoop/tools/lib/hadoop-streaming-*.jar \\\n",
++     "  -files mapper.R,reducer.R,stopwords.txt \\\n",
++     "  - ..." ... [TRUNCATED] 
+hadoop jar $HADOOP_HOME/share/hadoop/tools/lib/hadoop-streaming-*.jar \
+  -files mapper.R,reducer.R,stopwords.txt \
+  -input /user/student/austen/austen_input.txt -output /user/student/austen_index \
+  -mapper "Rscript mapper.R stopwords.txt" -reducer "Rscript reducer.R"
+> 
