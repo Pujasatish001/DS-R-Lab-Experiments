@@ -1,0 +1,238 @@
+source("~/.active-rstudio-document", echo = TRUE)
+
+> # ============================================================================
+> # ADM12 Foundation of Data Science using R
+> # Experiment 15 - Matr .... [TRUNCATED] 
+
+> cat("EXPERIMENT 15 - Matrix-Matrix Multiplication using MapReduce\n")
+EXPERIMENT 15 - Matrix-Matrix Multiplication using MapReduce
+
+> cat("============================================================\n\n")
+============================================================
+
+
+> data(MovieLense, package = "recommenderlab")
+
+> # ---- Step 1: sparse records of R (user x movie) and G (movie x genre) ----
+> R_sp <- as(MovieLense, "dgCMatrix")              # 943 x 1664, zeros  .... [TRUNCATED] 
+
+> genre_cols <- setdiff(names(MovieLenseMeta), c("title", "year", "url"))
+
+> G <- as.matrix(MovieLenseMeta[, genre_cols]); storage.mode(G) <- "numeric"
+
+> rownames(G) <- colnames(R_sp)
+
+> Rt <- summary(R_sp)                              # triplets i, j, x
+
+> R_rec <- data.frame(m = "R", i = Rt$i, j = Rt$j, v = Rt$x)
+
+> Gnz <- which(G != 0, arr.ind = TRUE)
+
+> G_rec <- data.frame(m = "G", j = Gnz[, 1], k = Gnz[, 2], v = G[Gnz])
+
+> cat("[1] R: ", nrow(R_sp), "users x", ncol(R_sp), "movies,", nrow(R_rec), "non-zero ratings (",
++     round(100 * nrow(R_rec) / prod(dim(R_sp)), 2), .... [TRUNCATED] 
+[1] R:  943 users x 1664 movies, 99392 non-zero ratings ( 6.33 % filled)
+
+> cat("    G: ", nrow(G), "movies x", ncol(G), "genres,", nrow(G_rec), "non-zero genre flags\n")
+    G:  1664 movies x 19 genres, 2863 non-zero genre flags
+
+> cat("Genres:", paste(genre_cols, collapse = ", "), "\n")
+Genres: unknown, Action, Adventure, Animation, Children's, Comedy, Crime, Documentary, Drama, Fantasy, Film-Noir, Horror, Musical, Mystery, Romance, Sci-Fi, Thriller, War, Western 
+
+> cat("First records of R:\n"); print(head(R_rec, 3), row.names = FALSE)
+First records of R:
+ m i j v
+ R 1 1 5
+ R 2 1 4
+ R 5 1 4
+
+> cat("First records of G:\n"); print(head(G_rec, 3), row.names = FALSE)
+First records of G:
+ m    j k v
+ G  267 1 1
+ G 1363 1 1
+ G    2 2 1
+
+> # ---- Step 2: two-pass method, job 1 - join on movie j, multiply ----
+> t0 <- Sys.time()
+
+> map1 <- rbind(data.frame(key = R_rec$j, tag = "R", idx = R_rec$i, v = R_rec$v),
++               data.frame(key = G_rec$j, tag = "G", idx = G_rec$k,  .... [TRUNCATED] 
+
+> cat("\n[2] Job 1 map: every entry keyed by its movie index j ->", nrow(map1), "pairs\n")
+
+[2] Job 1 map: every entry keyed by its movie index j -> 102255 pairs
+
+> Rpart <- map1[map1$tag == "R", ]; Gpart <- map1[map1$tag == "G", ]
+
+> joined <- merge(Rpart, Gpart, by = "key", suffixes = c(".R", ".G"))  # reducer: cross product per j
+
+> job1_out <- data.frame(i = joined$idx.R, k = joined$idx.G, prod = joined$v.R * joined$v.G)
+
+> cat("Job 1 reduce: products r_ij * g_jk emitted =", nrow(job1_out), "\n")
+Job 1 reduce: products r_ij * g_jk emitted = 211478 
+
+> print(head(job1_out, 4), row.names = FALSE)
+ i k prod
+ 1 6    5
+ 1 5    5
+ 1 4    5
+ 2 6    4
+
+> # ---- Step 3: two-pass method, job 2 - group by (i, k) and add ----
+> key2 <- paste(job1_out$i, job1_out$k)
+
+> sums <- rowsum(job1_out$prod, key2)
+
+> ik <- do.call(rbind, strsplit(rownames(sums), " "))
+
+> P_two <- matrix(0, nrow(R_sp), ncol(G), dimnames = list(rownames(R_sp), genre_cols))
+
+> P_two[cbind(as.integer(ik[, 1]), as.integer(ik[, 2]))] <- sums[, 1]
+
+> t_two <- as.numeric(difftime(Sys.time(), t0, units = "secs"))
+
+> cat("\n[3] Job 2 reduce: cells of P computed =", nrow(sums), "in", round(t_two, 2), "s\n")
+
+[3] Job 2 reduce: cells of P computed = 14236 in 0.78 s
+
+> print(P_two[1:5, 1:6])
+  unknown Action Adventure Animation Children's Comedy
+1       4    250       123        40         55    316
+2       0     38        13         4         12     61
+3       0     39        14         0          0     31
+4       0     31        14         0          0     20
+5       4    176       107        53         71    246
+
+> # ---- Step 4: one-pass method (run on the first 200 users) ----
+> users <- 200
+
+> Rs <- R_rec[R_rec$i <= users, ]
+
+> t0 <- Sys.time()
+
+> map_R <- data.frame(i = rep(Rs$i, each = ncol(G)), k = rep(seq_len(ncol(G)), times = nrow(Rs)),
++                     tag = "R", j = rep(Rs$j, each  .... [TRUNCATED] 
+
+> map_G <- data.frame(i = rep(seq_len(users), times = nrow(G_rec)), k = rep(G_rec$k, each = users),
++                     tag = "G", j = rep(G_rec$j,  .... [TRUNCATED] 
+
+> cat("\n[4] One-pass map (first", users, "users): R entries sent to", ncol(G),
++     "cells each, G entries to", users, "cells each ->", nrow(map_R)  .... [TRUNCATED] 
+
+[4] One-pass map (first 200 users): R entries sent to 19 cells each, G entries to 200 cells each -> 945209 pairs
+
+> cell <- merge(map_R, map_G, by = c("i", "k", "j"))   # reducer for (i,k): match on j and add
+
+> P_one <- matrix(0, users, ncol(G), dimnames = list(rownames(R_sp)[1:users], genre_cols))
+
+> agg <- aggregate(cbind(p = v.x * v.y) ~ i + k, data = cell, FUN = sum)
+
+> P_one[cbind(agg$i, agg$k)] <- agg$p
+
+> cat("One-pass reduce done in", round(as.numeric(difftime(Sys.time(), t0, units = "secs")), 2), "s\n")
+One-pass reduce done in 2.06 s
+
+> # ---- Step 5: verify against %*% and compare the two methods ----
+> P_true <- as.matrix(R_sp %*% G)
+
+> cat("\n[5] Two-pass result equals R %*% G :", isTRUE(all.equal(P_two, P_true, check.attributes = FALSE)), "\n")
+
+[5] Two-pass result equals R %*% G : TRUE 
+
+> cat("One-pass result equals R %*% G (first", users, "users):",
++     isTRUE(all.equal(P_one, P_true[1:users, ], check.attributes = FALSE)), "\n")
+One-pass result equals R %*% G (first 200 users): TRUE 
+
+> nR <- nrow(R_rec); nG <- nrow(G_rec)
+
+> pairs_tab <- data.frame(
++   method = c("Two-pass (2 jobs)", "One-pass (1 job)"),
++   map_pairs_full_data = c(nR + nG + nrow(job1_out), nR * ncol(G) .... [TRUNCATED] 
+
+> cat("Key-value pairs sent through the shuffle for the full 943 x 19 product:\n")
+Key-value pairs sent through the shuffle for the full 943 x 19 product:
+
+> print(format(pairs_tab, big.mark = ","), row.names = FALSE)
+            method map_pairs_full_data jobs
+ Two-pass (2 jobs)             313,733    2
+  One-pass (1 job)           4,588,257    1
+
+> top_genre <- genre_cols[apply(P_true, 1, which.max)]
+
+> cat("\nEach user's top genre by total rating weight (number of users):\n")
+
+Each user's top genre by total rating weight (number of users):
+
+> print(sort(table(top_genre), decreasing = TRUE))
+top_genre
+     Drama     Action     Comedy   Thriller    Romance     Horror  Adventure Children's 
+       615        128        105         72         11          7          3          2 
+
+> share <- P_true / rowSums(P_true)
+
+> cat("\nUser 1 genre profile (share of rating weight):\n"); print(round(sort(share[1, ], decreasing = TRUE)[1:6], 3))
+
+User 1 genre profile (share of rating weight):
+   Drama   Comedy   Action Thriller   Sci-Fi  Romance 
+   0.201    0.153    0.121    0.091    0.083    0.081 
+
+> par(mar = c(7, 4.5, 4, 2)); barplot(colSums(P_true) / 1000, las = 2, col = "slateblue", ylab = "Total rating weight (thousands)",
+
++                                     main = "Column sums of P = R G (all users)")
+
+> par(mar = c(5, 4, 4, 2) + 0.1)
+> source("~/.active-rstudio-document")
+EXPERIMENT 15 - Matrix-Matrix Multiplication using MapReduce
+============================================================
+
+[1] R:  943 users x 1664 movies, 99392 non-zero ratings ( 6.33 % filled)
+    G:  1664 movies x 19 genres, 2863 non-zero genre flags
+Genres: unknown, Action, Adventure, Animation, Children's, Comedy, Crime, Documentary, Drama, Fantasy, Film-Noir, Horror, Musical, Mystery, Romance, Sci-Fi, Thriller, War, Western 
+First records of R:
+ m i j v
+ R 1 1 5
+ R 2 1 4
+ R 5 1 4
+First records of G:
+ m    j k v
+ G  267 1 1
+ G 1363 1 1
+ G    2 2 1
+
+[2] Job 1 map: every entry keyed by its movie index j -> 102255 pairs
+Job 1 reduce: products r_ij * g_jk emitted = 211478 
+ i k prod
+ 1 6    5
+ 1 5    5
+ 1 4    5
+ 2 6    4
+
+[3] Job 2 reduce: cells of P computed = 14236 in 1.18 s
+  unknown Action Adventure Animation Children's Comedy
+1       4    250       123        40         55    316
+2       0     38        13         4         12     61
+3       0     39        14         0          0     31
+4       0     31        14         0          0     20
+5       4    176       107        53         71    246
+
+[4] One-pass map (first 200 users): R entries sent to 19 cells each, G entries to 200 cells each -> 945209 pairs
+One-pass reduce done in 1.79 s
+
+[5] Two-pass result equals R %*% G : TRUE 
+One-pass result equals R %*% G (first 200 users): TRUE 
+Key-value pairs sent through the shuffle for the full 943 x 19 product:
+            method map_pairs_full_data jobs
+ Two-pass (2 jobs)             313,733    2
+  One-pass (1 job)           4,588,257    1
+
+Each user's top genre by total rating weight (number of users):
+top_genre
+     Drama     Action     Comedy   Thriller    Romance     Horror  Adventure Children's 
+       615        128        105         72         11          7          3          2 
+
+User 1 genre profile (share of rating weight):
+   Drama   Comedy   Action Thriller   Sci-Fi  Romance 
+   0.201    0.153    0.121    0.091    0.083    0.081 
+> 
