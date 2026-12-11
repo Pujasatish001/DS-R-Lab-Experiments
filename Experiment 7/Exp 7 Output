@@ -1,0 +1,123 @@
+source("C:/Exp 9 -12/Experiment 7/Exp 7.R")
+
+===== STUDENT DATASET =====
+   Hours Attend Pass
+1      2     50    0
+2      3     60    0
+3      4     65    1
+4      5     70    0
+5      6     75    1
+6      7     80    1
+7      8     85    0
+8      9     90    1
+9      2     55    0
+10     4     60    0
+11     5     80    1
+12     6     85    1
+13     7     70    0
+14     8     95    1
+15     3     75    1
+16     5     65    0
+17     6     90    1
+18     9     85    1
+19     3     55    0
+20     5     75    1
+21     7     85    1
+22     8     90    1
+23     4     65    0
+24     9     95    0
+
+===== TRAINING DATA =====
+   Hours Attend Pass
+1      2     50    0
+2      3     60    0
+3      4     65    1
+4      5     70    0
+5      6     75    1
+6      7     80    1
+7      8     85    0
+8      9     90    1
+9      2     55    0
+10     4     60    0
+11     5     80    1
+12     6     85    1
+13     7     70    0
+14     8     95    1
+15     3     75    1
+16     5     65    0
+17     6     90    1
+18     9     85    1
+
+===== TESTING DATA =====
+   Hours Attend Pass
+19     3     55    0
+20     5     75    1
+21     7     85    1
+22     8     90    1
+23     4     65    0
+24     9     95    0
+
+===== LOGISTIC REGRESSION SUMMARY =====
+
+Call:
+glm(formula = Pass ~ Hours + Attend, family = binomial, data = train)
+
+Coefficients:
+            Estimate Std. Error z value Pr(>|z|)  
+(Intercept) -21.7782    11.6166  -1.875   0.0608 .
+Hours        -1.3467     1.1572  -1.164   0.2445  
+Attend        0.4047     0.2440   1.659   0.0972 .
+---
+Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1
+
+(Dispersion parameter for binomial family taken to be 1)
+
+    Null deviance: 24.731  on 17  degrees of freedom
+Residual deviance: 11.365  on 15  degrees of freedom
+AIC: 17.365
+
+Number of Fisher Scoring iterations: 6
+
+
+===== COEFFICIENTS =====
+(Intercept)       Hours      Attend 
+ -21.778231   -1.346688    0.404713 
+
+===== ODDS RATIOS =====
+ (Intercept)        Hours       Attend 
+3.482045e-10 2.601004e-01 1.498872e+00 
+
+===== TEST SET PREDICTIONS =====
+   Hours Attendance Actual Probability Predicted Result
+19     3         55      0      0.0277         0   Fail
+20     5         75      1      0.8632         1   Pass
+21     7         85      1      0.9607         1   Pass
+22     8         90      1      0.9796         1   Pass
+23     4         65      0      0.2976         0   Fail
+24     9         95      0      0.9895         1   Pass
+
+===== CONFUSION MATRIX =====
+      Predicted
+Actual 0 1
+     0 2 1
+     1 0 3
+
+===== CLASSIFICATION DETAILS =====
+True Positive : 3 
+True Negative : 2 
+False Positive: 1 
+False Negative: 0 
+
+===== PERFORMANCE METRICS =====
+Accuracy : 83.33 %
+Precision: 75 %
+Recall   : 100 %
+
+===== AUC SCORE =====
+AUC: 0.6667 
+
+===== NEW STUDENT PREDICTION =====
+  Hours Attend
+1     6     85
+Pass Probability: 98.95 %
+Predicted Result: Pass 
