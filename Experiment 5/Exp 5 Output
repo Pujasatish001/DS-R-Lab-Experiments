@@ -1,0 +1,45 @@
+source("C:/Exp 9 -12/Experiment 5/Exp 5.R")
+
+===== TOTAL DOCUMENTS =====
+[1] 6
+
+===== STUDENT RECORDS =====
+   name dept marks    skills
+1  Arun  CSE    85 R, Python
+2 Priya  CSE    90         R
+3 Rahul   IT    75      Java
+4 Divya   IT    60         R
+5 Kumar  CSE    35      NULL
+6  Ravi   IT    80      NULL
+
+===== STUDENTS WITH MARKS ABOVE 70 =====
+   name marks
+1 Priya    90
+2  Arun    85
+3  Ravi    80
+4 Rahul    75
+
+===== STUDENTS KNOWING R =====
+[1] 3
+
+===== UPDATED STUDENT =====
+   name dept marks skills
+1 Divya   IT    40      R
+
+===== DEPARTMENT-WISE AVERAGE =====
+  _id average
+1 CSE      70
+2  IT      65
+
+===== REMAINING DOCUMENTS =====
+[1] 4
+
+===== FINAL STUDENT DATA =====
+   name dept marks    skills
+1  Arun  CSE    85 R, Python
+2 Priya  CSE    90         R
+3 Rahul   IT    75      Java
+4  Ravi   IT    80      NULL
+
+===== AVERAGE MARKS =====
+[1] 82.5
