@@ -1,24 +1,122 @@
 source("C:/Exp 9 -12/Experiment 6/Exp 6.R")
-Model 1: Marks ~ Hours
+
+===== STUDENT DATASET =====
+   Hours Attendance Marks
+1      2         60    40
+2      4         75    55
+3      3         65    48
+4      5         80    65
+5      6         70    66
+6      7         85    78
+7      8         90    85
+8      4         60    50
+9      9         95    94
+10     5         85    69
+11     6         75    68
+12     3         70    51
+13     7         80    77
+14     8         95    88
+15    10         90    95
+
+===== TRAINING DATA =====
+   Hours Attendance Marks
+1      2         60    40
+2      4         75    55
+3      3         65    48
+4      5         80    65
+5      6         70    66
+6      7         85    78
+7      8         90    85
+8      4         60    50
+9      9         95    94
+10     5         85    69
+11     6         75    68
+12     3         70    51
+
+===== TESTING DATA =====
+   Hours Attendance Marks
+13     7         80    77
+14     8         95    88
+15    10         90    95
+
+===== SIMPLE LINEAR REGRESSION =====
+
+Call:
+lm(formula = Marks ~ Hours, data = train)
+
+Residuals:
+    Min      1Q  Median      3Q     Max 
+-5.3960 -0.9497 -0.0654  1.5688  6.1577 
+
+Coefficients:
+            Estimate Std. Error t value Pr(>|t|)    
+(Intercept)  25.6107     2.5776   9.936 1.69e-06 ***
+Hours         7.4463     0.4642  16.041 1.83e-08 ***
+---
+Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1
+
+Residual standard error: 3.271 on 10 degrees of freedom
+Multiple R-squared:  0.9626,	Adjusted R-squared:  0.9589 
+F-statistic: 257.3 on 1 and 10 DF,  p-value: 1.832e-08
+
+
+===== MULTIPLE LINEAR REGRESSION =====
+
+Call:
+lm(formula = Marks ~ Hours + Attendance, data = train)
+
+Residuals:
+     Min       1Q   Median       3Q      Max 
+-2.63741 -0.23256  0.07342  0.52205  1.24315 
+
+Coefficients:
+            Estimate Std. Error t value Pr(>|t|)    
+(Intercept) -0.15753    3.04602  -0.052     0.96    
+Hours        5.17166    0.30186  17.133 3.54e-08 ***
+Attendance   0.49478    0.05603   8.831 9.97e-06 ***
+---
+Signif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1
+
+Residual standard error: 1.109 on 9 degrees of freedom
+Multiple R-squared:  0.9961,	Adjusted R-squared:  0.9953 
+F-statistic:  1158 on 2 and 9 DF,  p-value: 1.396e-11
+
+
+===== MODEL 1 COEFFICIENTS =====
 (Intercept)       Hours 
-    25.4870      5.2925 
+  25.610738    7.446309 
 
-Model 2: Marks ~ Hours + Attendance
+===== MODEL 2 COEFFICIENTS =====
 (Intercept)       Hours  Attendance 
-    -2.0063      3.8050      0.4860 
+ -0.1575342   5.1716610   0.4947774 
 
-R-squared   M1: 0.9634  M2: 0.9978 
-Adj R-sq    M1: 0.9598  M2: 0.9973 
-Train RMSE  M1: 3.202  M2: 0.783 
-Test  RMSE  M1: 2.127  M2: 1.001 
-AIC         M1: 67.98  M2: 36.2 
+===== MODEL PERFORMANCE COMPARISON =====
+         R_Squared Adjusted_R2 Train_RMSE Test_RMSE     AIC
+Simple      0.9626      0.9589     2.9864    3.3778 66.3122
+Multiple    0.9961      0.9953     0.9606    1.0200 41.0900
 
-Prediction for a student with 9 hours and 80% attendance (Model 2):
-    1 
-71.12 
+===== BEST MODEL =====
+Selected Model: Multiple 
+Lowest Test RMSE: 1.020022 
 
-Test set actual vs predicted (Model 1):
-   Actual Predicted
-3      48     46.66
-8      72     73.12
-13     54     57.24
+===== NEW STUDENT DETAILS =====
+  Hours Attendance
+1     6         85
+
+Simple Regression Prediction:
+       1 
+70.28859 
+
+Multiple Regression Prediction:
+       1 
+72.92851 
+
+Best Model Prediction:
+       1 
+72.92851 
+
+===== ACTUAL VS PREDICTED MARKS =====
+   Actual Simple Multiple
+13     77  77.73    75.63
+14     88  85.18    88.22
+15     95 100.07    96.09
